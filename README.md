@@ -1,290 +1,160 @@
-# Modélisation de la susceptibilité aux inondations à Kinshasa
+# Flood Susceptibility Mapping in Kinshasa
 
-Ce projet présente un workflow complet de modélisation spatiale de la susceptibilité aux inondations à Kinshasa à partir de points d’occurrence et de variables environnementales raster.  
-L’analyse est implémentée principalement dans le notebook `Flood_vf.ipynb` et combine :
+This repository presents a geospatial workflow for flood susceptibility mapping in Kinshasa, Democratic Republic of the Congo. The main analysis is implemented in `Flood_vf.ipynb` and combines environmental raster data, flood occurrence points, machine learning models, spatial validation, map comparison, and zonal prioritization.
 
-- préparation et harmonisation spatiale des données
-- génération de pseudo-absences
-- sélection et diagnostic des variables explicatives
-- validation croisée spatiale par blocs
-- modélisation avec `MaxEnt`, `Random Forest` et `BRT`
-- production de cartes de susceptibilité
-- comparaison spatiale entre modèles
-- analyse zonale et priorisation des zones à risque
+## Objectives
 
-## Objectif
+- map flood susceptibility at 30 m resolution
+- compare the predictive performance of multiple models
+- evaluate spatial agreement and divergence between susceptibility maps
+- identify high-priority flood-risk zones
+- communicate results through maps, tables, and dashboards
 
-L’objectif est de produire des cartes de susceptibilité aux inondations à haute résolution spatiale, d’évaluer la performance de plusieurs modèles prédictifs, puis d’identifier les zones prioritaires à l’échelle administrative.
+## Main Models
 
-## Zone d’étude
+The final workflow focuses on three models:
 
-- Ville de Kinshasa, République Démocratique du Congo
-- Système de coordonnées de travail : `EPSG:32733`
-- Résolution cible : `30 m`
+- MaxEnt
+- Random Forest
+- Boosted Regression Trees (BRT)
 
-## Données utilisées
+## Data
 
-### Données d’entrée
+### Inputs
 
-- `points.shp` : inventaire des points de présence d’inondation
-- rasters explicatifs stockés dans `resultats/`
+- `points.shp`: flood occurrence points
+- raster predictors stored in `resultats/`
 
-### Variables explicatives retenues dans le notebook
+### Main predictor variables
 
-- `slope`
-- `NDVI`
-- `Built_ap`
-- `River_proximity`
-- `BSI`
-- `Pop`
-- `TRI`
-- `TWI`
-- `SPI_log`
-- `HAND`
-- `Flowaccum`
-- `Elevation`
+- slope
+- NDVI
+- built-up area
+- river proximity
+- BSI
+- population
+- TRI
+- TWI
+- SPI log
+- HAND
+- flow accumulation
+- elevation
 
-Le notebook inclut également une étape de filtrage des variables pour exclure les prédicteurs problématiques, notamment en lien avec la multicolinéarité.
+## Workflow
 
-## Méthodologie
+The notebook follows these main steps:
 
-Le workflow implémenté dans `Flood_vf.ipynb` suit les étapes suivantes :
+1. load flood occurrence points and raster predictors
+2. reproject all raster layers to a common grid (`EPSG:32733`, 30 m)
+3. extract raster values at flood points
+4. generate pseudo-absence points
+5. build the final modelling dataset
+6. assess predictor quality using `InGR`, `VIF`, and tolerance
+7. perform spatial block cross-validation
+8. train MaxEnt, RF, and BRT
+9. produce flood susceptibility maps
+10. evaluate model performance at optimal thresholds
+11. compare maps using correlation, divergence, and spatial agreement
+12. compute zonal flood proportions and rank priority areas
 
-### 1. Prétraitement spatial
+## Validation and Performance Assessment
 
-- chargement des points de présence
-- définition d’une grille cible commune
-- reprojection et resampling des rasters explicatifs
-- construction du stack raster
+The project includes:
 
-### 2. Génération du jeu de données
+- spatial block cross-validation
+- ROC curves and AUC
+- accuracy
+- precision and recall
+- specificity
+- F1-score
+- PPV and NPV
+- TSS-based optimal threshold selection
 
-- extraction des valeurs raster aux points de présence
-- génération de pseudo-absences
-- concaténation des présences et absences
-- nettoyage des valeurs manquantes et infinies
+## Main Outputs
 
-### 3. Diagnostic des variables
+The `outputs/` folder contains:
 
-Le notebook comprend :
+- susceptibility maps for MaxEnt, RF, and BRT
+- ensemble mean maps
+- ROC curves
+- performance tables
+- model comparison figures
+- spatial agreement and divergence maps
+- zonal flood proportion maps
+- priority ranking of 35 zones
+- dashboard figures
 
-- un calcul du `VIF` et de la tolérance
-- un calcul du `InGR` (Information Gain Ratio)
-- des graphiques comparatifs et radars pour l’analyse des variables
+## Repository Structure
 
-### 4. Validation croisée spatiale
+- [`Flood_vf.ipynb`](./Flood_vf.ipynb): main notebook workflow
+- [`resultats/`](./resultats/): raster inputs
+- [`outputs/`](./outputs/): exported figures, tables, rasters, and summaries
+- [`dash_dashboard/`](./dash_dashboard/): interactive Dash dashboard
+- [`dashboard_pro_maxent_35_zones.py`](./dashboard_pro_maxent_35_zones.py): static dashboard script
 
-Une validation croisée par blocs spatiaux est implémentée afin de limiter l’autocorrélation spatiale entre données d’entraînement et de test.
+## Example Outputs
 
-Cette étape comprend :
+### Susceptibility maps
 
-- création de blocs spatiaux à partir des coordonnées `x` et `y`
-- affectation des observations aux folds spatiaux
-- utilisation de `StratifiedGroupKFold` ou `GroupKFold` selon la disponibilité
+![Susceptibility maps](./outputs/cartes_susceptibilite_modeles.png)
 
-### 5. Modélisation
+### Model performance summary
 
-Trois modèles principaux sont entraînés :
+![Performance summary](./outputs/figure_publication_performances_modeles.png)
 
-- `MaxEnt` via une régression logistique standardisée
-- `Random Forest`
-- `Boosted Regression Trees (BRT)`
-
-Chaque modèle produit :
-
-- des prédictions out-of-fold
-- un modèle final ajusté sur l’ensemble des données
-- une carte raster finale de probabilité
-
-### 6. Évaluation des performances
-
-L’évaluation combine :
-
-- `AUC`
-- `Accuracy`
-- `Precision`
-- `Recall`
-- `Specificity`
-- `F1-score`
-- `PPV`
-- `NPV`
-- `TSS`
-
-Les seuils optimaux sont déterminés par maximisation du `TSS`.
-
-### 7. Comparaison spatiale des cartes
-
-Le notebook inclut des comparaisons entre cartes de susceptibilité :
-
-- corrélation entre rasters
-- divergence entre modèles
-- différences absolues entre cartes
-- accord spatial entre modèles
-- accord total des trois modèles
-- analyse de sensibilité des métriques d’accord au seuil de binarisation
-
-### 8. Interprétation des modèles
-
-L’interprétation repose notamment sur :
-
-- les importances internes des variables
-- les figures `SHAP` par modèle
-
-Les figures SHAP sont interprétées avec prudence compte tenu des différences d’architecture entre modèles.
-
-### 9. Analyse zonale
-
-Les cartes finales sont croisées avec les zones administratives afin de calculer :
-
-- la proportion d’inondation par zone
-- la surface inondée par zone
-- le score de priorité
-- les zones critiques
-- la courbe de Pareto
-
-## Structure du projet
-
-Organisation principale du dépôt :
-
-- [`resultats/`](./resultats/) : rasters explicatifs d’entrée
-- [`outputs/`](./outputs/) : exports du notebook, cartes, tableaux et figures
-- [`dash_dashboard/`](./dash_dashboard/) : dashboard interactif Dash
-- [`python_dashboard/`](./python_dashboard/) : version HTML/dashboard complémentaire
-- [`dashboard_pro_maxent_35_zones.py`](./dashboard_pro_maxent_35_zones.py) : script de dashboard statique
-- [`modele_4_modeles_jupyter.py`](./modele_4_modeles_jupyter.py) : script Python d’un workflow connexe
-
-Le cœur analytique correspondant à la version finale du projet est porté par le notebook :
-
-- `Flood_vf.ipynb`
-
-## Principales sorties produites
-
-Le dossier [`outputs/`](./outputs/) contient notamment :
-
-### Cartes et rasters
-
-- cartes de susceptibilité `MaxEnt`, `RF` et `BRT`
-- carte moyenne d’ensemble
-- carte de divergence entre modèles
-- carte d’accord total entre modèles
-- cartes par zone
-
-### Résultats de performance
-
-- tableaux synthétiques de performances au seuil optimal
-- figures publication des performances
-- courbes ROC comparatives
-
-### Comparaison spatiale
-
-- corrélations raster
-- accords spatiaux pairwise
-- accords totaux des trois modèles
-- analyses de sensibilité aux seuils
-- heatmaps des métriques d’accord
-
-### Analyse territoriale
-
-- proportion d’inondation par zone
-- score de priorité des 35 zones
-- figures Pareto
-- cartes de priorisation
-
-## Exemples de figures
-
-### Cartes de susceptibilité
-
-![Cartes de susceptibilité](./outputs/cartes_susceptibilite_modeles.png)
-
-### Figure de performance des modèles
-
-![Performance des modèles](./outputs/figure_publication_performances_modeles.png)
-
-### Dashboard synthétique
+### Dashboard
 
 ![Dashboard](./outputs/dashboard_pro_maxent_35_zones.png)
 
-## Exécution du projet
+## How to Run
 
-### Option 1 : Notebook Jupyter
+### Notebook workflow
 
-Le flux principal est conçu pour être exécuté dans :
+Open and run:
 
 ```text
 Flood_vf.ipynb
 ```
 
-Ouvrir le notebook dans Jupyter Lab ou Jupyter Notebook, puis exécuter les cellules dans l’ordre.
-
-### Option 2 : Dashboard Dash
-
-L’application interactive peut être lancée avec :
+### Interactive dashboard
 
 ```bash
 python dash_dashboard/app.py
 ```
 
-Puis ouvrir dans le navigateur :
+Then open:
 
 ```text
 http://127.0.0.1:8050
 ```
 
-## Dépendances principales
+## Main Python Dependencies
 
-Le projet utilise principalement :
+- numpy
+- pandas
+- geopandas
+- rasterio
+- scipy
+- matplotlib
+- scikit-learn
+- joblib
+- shap
+- dash
+- plotly
 
-- `numpy`
-- `pandas`
-- `geopandas`
-- `rasterio`
-- `scipy`
-- `matplotlib`
-- `scikit-learn`
-- `joblib`
-- `shap`
-- `dash`
-- `plotly`
-- `openpyxl`
-
-Installation type :
+Example installation:
 
 ```bash
 pip install numpy pandas geopandas rasterio scipy matplotlib scikit-learn joblib shap dash plotly openpyxl
 ```
 
-## Points forts du projet
+## Notes
 
-- workflow spatial complet depuis les données brutes jusqu’à la priorisation des zones
-- validation croisée spatiale intégrée
-- comparaison multi-modèles
-- évaluation au seuil optimal
-- analyse de sensibilité au seuil
-- articulation entre analyse raster et analyse zonale
-- sortie sous forme de figures, tableaux, rasters et dashboard interactif
+- the maps represent flood susceptibility, not hydraulic simulation outputs
+- threshold-dependent metrics may vary with the binarization rule
+- SHAP-based interpretation should be compared cautiously across different model architectures
 
-## Limites et précautions d’interprétation
+## Authors
 
-- les cartes représentent une susceptibilité modélisée et non une simulation hydraulique
-- les métriques dépendantes du seuil varient selon la règle de binarisation choisie
-- les importances internes des variables sont à privilégier pour une interprétation intra-modèle
-- les résultats SHAP doivent être interprétés avec prudence entre architectures différentes
-
-## Auteur
-
-Christian
-
-## Remarque
-
-Ce dépôt contient à la fois :
-
-- des résultats finaux
-- des exports intermédiaires
-- des scripts de travail
-- des dashboards et prototypes
-
-Pour une lecture rapide du projet, commencer par :
-
-1. `Flood_vf.ipynb`
-2. le dossier `outputs/`
-3. le dossier `dash_dashboard/`
+- Dav Ebengo M
+- Christian Ibolobolo M
